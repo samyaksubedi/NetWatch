@@ -89,11 +89,13 @@ The same four gates run in CI on every push/PR to `main`
 ## 5. Run
 
 ```powershell
-.\scripts\dev.ps1                 # engine (:8000) + dashboard (:3000), no elevation (UI work)
-# OR, for live capture/control as Administrator (one click):
-.\scripts\Install-Shortcut.ps1    # once: creates a "NetWatch" desktop shortcut
-# then double-click Start-NetWatch.bat or the shortcut (self-elevates via UAC,
-# starts both, opens the browser). launch.ps1 is the underlying launcher.
+.\scripts\dev.ps1                 # engine + dashboard in visible windows, no elevation (UI work)
+# OR, headless one-click as Administrator:
+.\scripts\Install-Shortcut.ps1    # once: creates "NetWatch" + "Stop NetWatch" desktop shortcuts
+# then double-click "NetWatch" (Start-NetWatch.bat / launch.ps1): self-elevates via UAC,
+# runs engine + dashboard HIDDEN (no windows), opens the browser. Single-instance,
+# auto free-port. Stop with "Stop NetWatch" (Stop-NetWatch.ps1).
+# Logs + PID file: %LOCALAPPDATA%\NetWatch\
 ```
 
 The dashboard polls `/system/health` and shows a clear banner when the engine

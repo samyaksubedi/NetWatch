@@ -40,8 +40,9 @@ Monitor-Your-Network/
 ├── engine/        # Python FastAPI + Scapy packet engine (native Windows, admin)
 ├── dashboard/     # Next.js + Tailwind dashboard (localhost:3000)
 ├── docs/          # PLAN, ARCHITECTURE, TESTING, persisted design system
-├── scripts/       # setup · verify · launch · Install-Shortcut · dev
-├── Start-NetWatch.bat   # double-click: launch engine + dashboard as admin
+├── scripts/       # setup · verify · launch · Stop-NetWatch · Install-Shortcut · dev
+├── Start-NetWatch.bat   # double-click: launch headless as admin
+├── Stop-NetWatch.bat    # double-click: stop it
 ├── infra/         # Optional docker-compose for later (Postgres/Redis)
 ├── AGENTS.md      # agent/contributor setup + conventions
 └── CLAUDE.md      # pointer to AGENTS.md for Claude Code
@@ -63,13 +64,17 @@ Monitor-Your-Network/
 .\scripts\Install-Shortcut.ps1   # one-time: puts a "NetWatch" shortcut on your Desktop
 ```
 
-### One-click launch
+### One-click launch (headless)
 
-After setup, just **double-click `Start-NetWatch.bat`** (or the **NetWatch
-desktop shortcut** created above). It prompts for Administrator, starts the
-engine (:8000) and dashboard (:3000) in their own windows, and opens your
-browser. Close the two windows to stop. (`.\scripts\dev.ps1` does the same
-without elevation, for UI-only work.)
+After setup, just **double-click the `NetWatch` desktop shortcut** (or
+`Start-NetWatch.bat`). It prompts for Administrator, then runs the engine and
+dashboard **hidden in the background** (no terminal windows) and opens your
+browser. It's single-instance and picks free ports automatically if 8000/3000
+are taken.
+
+- **Stop:** double-click **`Stop NetWatch`** (or `Stop-NetWatch.bat`).
+- **Logs:** `%LOCALAPPDATA%\NetWatch\logs\` (engine.log, dashboard.log).
+- UI-only, with visible windows and no elevation: `.\scripts\dev.ps1`.
 
 ### Manual — Engine (`engine/`)
 

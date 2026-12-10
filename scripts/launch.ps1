@@ -1,22 +1,25 @@
 <#
 .SYNOPSIS
-  One-click NetWatch launcher. Self-elevates to Administrator, starts the engine
-  and the dashboard in their own windows, and opens the browser.
+  One-click, HEADLESS NetWatch launcher. Self-elevates, starts the engine and
+  dashboard as hidden background processes, and opens the browser.
 .DESCRIPTION
-  Admin is required for live capture/control (raw NIC via Npcap, WinDivert).
-  If not already elevated, this script relaunches itself with a UAC prompt.
-  Run plain (or via the desktop shortcut from Install-Shortcut.ps1).
+  No visible terminal windows. Admin is required for live capture/control, so
+  this self-elevates (UAC) if needed. It is single-instance: a previous launch
+  is stopped first, and free ports are chosen if 8000/3000 are taken (e.g. by
+  another dev server). Logs + PIDs live in %LOCALAPPDATA%\NetWatch.
+  Stop it with scripts\Stop-NetWatch.ps1 (or the Stop NetWatch shortcut).
 #>
 [CmdletBinding()]
 param()
 $ErrorActionPreference = "Stop"
 
-# --- self-elevate ------------------------------------------------------------
+# --- self-elevate (hidden) ---------------------------------------------------
 $principal = New-Object Security.Principal.WindowsPrincipal(
     [Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process powershell -Verb RunAs -ArgumentList @(
-        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`""
+    Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+        "-File", "`"$PSCommandPath`""
     )
     exit
 }
@@ -24,18 +27,17 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $root = Split-Path $PSScriptRoot -Parent
 $engine = Join-Path $root "engine"
 $dashboard = Join-Path $root "dashboard"
+$state = Join-Path $env:LOCALAPPDATA "NetWatch"
+$logDir = Join-Path $state "logs"
+$pidFile = Join-Path $state "pids.json"
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
-# --- preflight ---------------------------------------------------------------
-if (-not (Test-Path (Join-Path $engine ".venv\Scripts\python.exe"))) {
-    Write-Host "Engine not set up. Run .\scripts\setup.ps1 first." -ForegroundColor Red
-    Read-Host "Press Enter to exit"; exit 1
+function Notify($msg, $icon = 0x40) {
+    (New-Object -ComObject WScript.Shell).Popup($msg, 0, "NetWatch", $icon) | Out-Null
 }
-if (-not (Test-Path (Join-Path $dashboard "node_modules"))) {
-    Write-Host "Dashboard not set up. Run .\scripts\setup.ps1 first." -ForegroundColor Red
-    Read-Host "Press Enter to exit"; exit 1
+function Stop-Tree($procId) {
+    if ($procId) { & taskkill /PID $procId /T /F 2>$null | Out-Null }
 }
-
-# --- pick free ports (skip past anything already listening) ------------------
 function Test-PortFree([int]$port) {
     try {
         $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
@@ -47,41 +49,57 @@ function Get-FreePort([int]$start) {
     throw "No free port found in $start..$($start + 49)."
 }
 
-$enginePort = Get-FreePort 8000
-$dashPort   = Get-FreePort 3000
-if ($enginePort -ne 8000) { Write-Host "Port 8000 is in use - engine will use $enginePort" -ForegroundColor Yellow }
-if ($dashPort   -ne 3000) { Write-Host "Port 3000 is in use - dashboard will use $dashPort" -ForegroundColor Yellow }
-$engineUrl = "http://127.0.0.1:$enginePort"
-$dashUrl   = "http://localhost:$dashPort"
+# --- preflight ---------------------------------------------------------------
+if (-not (Test-Path (Join-Path $engine ".venv\Scripts\python.exe")) -or
+    -not (Test-Path (Join-Path $dashboard "node_modules"))) {
+    Notify "NetWatch isn't set up yet.`n`nOpen PowerShell in the project folder and run:`n    .\scripts\setup.ps1" 0x30
+    exit 1
+}
 
-# --- start engine (elevated) -------------------------------------------------
-# Pass the dashboard origin so the engine's CORS matches the chosen port.
-Write-Host "Starting NetWatch engine ($engineUrl) ..." -ForegroundColor Green
-Start-Process powershell -ArgumentList @(
-    "-NoExit", "-NoProfile", "-Command",
-    "cd '$engine'; .\.venv\Scripts\Activate.ps1; `$env:NETWATCH_DASHBOARD_ORIGIN='$dashUrl'; uvicorn app.main:app --host 127.0.0.1 --port $enginePort"
-)
-
-# --- start dashboard ---------------------------------------------------------
-# Point the dashboard at the chosen engine port and bind it to the chosen port.
-Write-Host "Starting NetWatch dashboard ($dashUrl) ..." -ForegroundColor Green
-Start-Process powershell -ArgumentList @(
-    "-NoExit", "-NoProfile", "-Command",
-    "cd '$dashboard'; `$env:PORT='$dashPort'; `$env:NEXT_PUBLIC_ENGINE_URL='$engineUrl'; `$env:NEXT_PUBLIC_ENGINE_WS='ws://127.0.0.1:$enginePort/ws'; npm run dev"
-)
-
-# --- open browser once the dashboard is actually serving ---------------------
-Write-Host "Waiting for the dashboard, then opening your browser ..." -ForegroundColor Green
-$deadline = (Get-Date).AddSeconds(40)
-while ((Get-Date) -lt $deadline) {
+# --- stop any previous instance (single-instance; also frees our ports) ------
+if (Test-Path $pidFile) {
     try {
-        Invoke-WebRequest $dashUrl -UseBasicParsing -TimeoutSec 2 | Out-Null
-        break
-    } catch { Start-Sleep -Milliseconds 800 }
+        $old = Get-Content $pidFile -Raw | ConvertFrom-Json
+        Stop-Tree $old.engine
+        Stop-Tree $old.dashboard
+    } catch { }
+    Remove-Item $pidFile -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 600
+}
+
+# --- pick free ports ---------------------------------------------------------
+$enginePort = Get-FreePort 8000
+$dashPort = Get-FreePort 3000
+$engineUrl = "http://127.0.0.1:$enginePort"
+$dashUrl = "http://localhost:$dashPort"
+
+# --- start engine (hidden) ---------------------------------------------------
+$py = Join-Path $engine ".venv\Scripts\python.exe"
+$env:NETWATCH_DASHBOARD_ORIGIN = $dashUrl
+$pEngine = Start-Process -FilePath $py -WorkingDirectory $engine -WindowStyle Hidden -PassThru `
+    -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$enginePort" `
+    -RedirectStandardOutput (Join-Path $logDir "engine.log") `
+    -RedirectStandardError (Join-Path $logDir "engine.err.log")
+
+# --- start dashboard (hidden; via cmd so the node tree is killable) ----------
+$env:PORT = "$dashPort"
+$env:NEXT_PUBLIC_ENGINE_URL = $engineUrl
+$env:NEXT_PUBLIC_ENGINE_WS = "ws://127.0.0.1:$enginePort/ws"
+$pDash = Start-Process -FilePath "cmd.exe" -WorkingDirectory $dashboard -WindowStyle Hidden -PassThru `
+    -ArgumentList "/c", "npm run dev" `
+    -RedirectStandardOutput (Join-Path $logDir "dashboard.log") `
+    -RedirectStandardError (Join-Path $logDir "dashboard.err.log")
+
+# --- record PIDs + ports -----------------------------------------------------
+@{
+    engine = $pEngine.Id; dashboard = $pDash.Id
+    enginePort = $enginePort; dashPort = $dashPort
+} | ConvertTo-Json | Set-Content -Path $pidFile -Encoding ASCII
+
+# --- wait for the dashboard, then open the browser ---------------------------
+$deadline = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $deadline) {
+    try { Invoke-WebRequest $dashUrl -UseBasicParsing -TimeoutSec 2 | Out-Null; break }
+    catch { Start-Sleep -Milliseconds 800 }
 }
 Start-Process $dashUrl
-Write-Host ""
-Write-Host "NetWatch is running:" -ForegroundColor Cyan
-Write-Host "  dashboard : $dashUrl"
-Write-Host "  engine    : $engineUrl  (docs at $engineUrl/docs)"
-Write-Host "Close the two windows to stop it."
