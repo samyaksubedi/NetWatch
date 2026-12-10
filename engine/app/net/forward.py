@@ -104,6 +104,15 @@ class Forwarder:
         if self.running:
             self._lookup = lookup
             return
+        # Fail fast if pydivert/WinDivert is not installed, before starting a
+        # thread that would die silently and leave the caller thinking it worked.
+        try:
+            import pydivert  # type: ignore  # noqa: F401
+        except Exception as exc:
+            raise ForwarderUnavailable(
+                "pydivert/WinDivert not available. Throttle and per-domain block "
+                "need WinDivert installed; cutoff still works without it."
+            ) from exc
         self._lookup = lookup
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="forwarder", daemon=True)

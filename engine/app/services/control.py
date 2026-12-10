@@ -30,6 +30,17 @@ from app.services.discovery import discovery
 log = get_logger(__name__)
 
 
+async def _persist_state(device_id: str, state: ControlState, throttle_pct: int = 100) -> None:
+    """Write the control state to the DB so it survives a page refresh."""
+    async with SessionLocal() as session:
+        repo = DeviceRepository(session)
+        row = await repo.get(device_id)
+        if row is not None:
+            row.state = state.value
+            row.throttle_pct = throttle_pct
+            await session.commit()
+
+
 class ControlDisabled(RuntimeError):
     """Raised when a control action is attempted while control is disabled."""
 
@@ -99,6 +110,7 @@ class ControlService:
         self._guard()
         await self._attach(device_id, require_forwarder=False)
         self.policy(device_id).state = ControlState.CUT
+        await _persist_state(device_id, ControlState.CUT, 0)
         await self._announce(device_id, ControlState.CUT)
         return ActionResult(device_id=device_id, ok=True, message="Device cut off.")
 
@@ -112,6 +124,7 @@ class ControlService:
         pol = self.policy(device_id)
         pol.throttle_pct = percent
         pol.state = state
+        await _persist_state(device_id, state, percent)
         await self._announce(device_id, state)
         return ActionResult(
             device_id=device_id, ok=True, message=f"Throttled to {percent}%."
@@ -120,6 +133,7 @@ class ControlService:
     async def restore(self, device_id: str) -> ActionResult:
         self._guard()
         self._detach(device_id)
+        await _persist_state(device_id, ControlState.NORMAL)
         await self._announce(device_id, ControlState.NORMAL)
         return ActionResult(device_id=device_id, ok=True, message="Device restored.")
 
