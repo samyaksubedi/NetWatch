@@ -83,11 +83,22 @@ tests run without Npcap/admin (capture degrades gracefully); the privileged
 Scapy/WinDivert paths are not unit-tested — validate those by hand per
 [`docs/TESTING.md`](docs/TESTING.md).
 
+The same four gates run in CI on every push/PR to `main`
+(`.github/workflows/ci.yml`, Ubuntu). Keep them green.
+
 ## 5. Run
 
 ```powershell
-.\scripts\dev.ps1         # launches engine (:8000) + dashboard (:3000) in two windows
+.\scripts\dev.ps1                 # engine (:8000) + dashboard (:3000), no elevation (UI work)
+# OR, for live capture/control as Administrator (one click):
+.\scripts\Install-Shortcut.ps1    # once: creates a "NetWatch" desktop shortcut
+# then double-click Start-NetWatch.bat or the shortcut (self-elevates via UAC,
+# starts both, opens the browser). launch.ps1 is the underlying launcher.
 ```
+
+The dashboard polls `/system/health` and shows a clear banner when the engine
+is unreachable (demo mode, auto-reconnecting) or running without capture
+privileges (relaunch as admin) — it recovers on its own once the engine is up.
 
 Manual:
 

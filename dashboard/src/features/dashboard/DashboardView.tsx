@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MonitorSmartphone, Ban, Gauge, WifiOff } from "lucide-react";
+import { MonitorSmartphone, Ban, Gauge, WifiOff, ShieldAlert } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { DeviceCard } from "@/components/device/DeviceCard";
 import { DeviceDetail } from "@/components/device/DeviceDetail";
@@ -62,6 +62,23 @@ export function DashboardView() {
       cancelled = true;
     };
   }, []);
+
+  // While the engine is unreachable, keep probing so the dashboard flips to
+  // live automatically once it starts (e.g. seconds after the one-click launch).
+  useEffect(() => {
+    if (!demo) return;
+    const id = setInterval(async () => {
+      try {
+        const [h, d] = await Promise.all([api.health(), api.devices()]);
+        setHealth(h);
+        setDevices(d);
+        setDemo(false);
+      } catch {
+        /* still down — keep waiting */
+      }
+    }, 3000);
+    return () => clearInterval(id);
+  }, [demo]);
 
   // --- live updates ---
   const onEvent = useCallback((e: LiveEvent) => {
@@ -134,13 +151,31 @@ export function DashboardView() {
       />
 
       <main className="mx-auto max-w-7xl px-5 py-6">
-        {demo && (
-          <div className="mb-5 flex items-center gap-2 rounded-xl bg-status-self/10 px-4 py-2.5 text-sm text-status-self ring-1 ring-status-self/20">
-            <WifiOff className="h-4 w-4" />
-            Engine not reachable — showing demo data. Start the engine on{" "}
-            <code className="font-mono">127.0.0.1:8000</code> to go live.
+        {demo ? (
+          <div className="mb-5 flex items-start gap-3 rounded-xl bg-status-self/10 px-4 py-3 text-sm text-status-self ring-1 ring-status-self/20">
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">NetWatch engine isn&apos;t running — showing demo data.</p>
+              <p className="mt-0.5 text-status-self/80">
+                Launch it with <code className="font-mono">Start-NetWatch.bat</code> (or the
+                NetWatch desktop shortcut) and allow the admin prompt. This view reconnects
+                automatically — retrying every 3s…
+              </p>
+            </div>
           </div>
-        )}
+        ) : health && !health.capture_available ? (
+          <div className="mb-5 flex items-start gap-3 rounded-xl bg-status-throttled/10 px-4 py-3 text-sm text-status-throttled ring-1 ring-status-throttled/20">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">Engine is running, but without capture access.</p>
+              <p className="mt-0.5 text-status-throttled/80">
+                Close it and relaunch <strong>as Administrator</strong> (with{" "}
+                <a className="underline" href="https://npcap.com/" target="_blank" rel="noreferrer">Npcap</a>{" "}
+                installed) to discover and control real devices.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {/* summary stats */}
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

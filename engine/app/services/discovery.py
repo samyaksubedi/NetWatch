@@ -85,9 +85,14 @@ class DiscoveryService:
         except Exception:  # pragma: no cover
             self._our_mac = ""
         if self._iface.gateway_ip:
-            self._gateway_mac = (
-                await asyncio.to_thread(arp.get_mac, self._iface.gateway_ip) or ""
-            )
+            try:
+                # Needs raw-socket privileges; may fail without admin/root. Not
+                # fatal — control actions check for a resolved MAC before use.
+                self._gateway_mac = (
+                    await asyncio.to_thread(arp.get_mac, self._iface.gateway_ip) or ""
+                )
+            except Exception:  # pragma: no cover
+                self._gateway_mac = ""
         log.info("Endpoints: our_mac=%s gateway_mac=%s", self._our_mac, self._gateway_mac)
 
     # --- scanning -----------------------------------------------------------

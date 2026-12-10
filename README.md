@@ -9,6 +9,8 @@ cut off / throttle / block any of them — from a clean dark dashboard.
 
 `FastAPI + Scapy engine` · `Next.js dashboard` · `WebSocket live updates`
 
+[![CI](https://github.com/samyaksubedi/NetWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/samyaksubedi/NetWatch/actions/workflows/ci.yml)
+
 </div>
 
 ---
@@ -38,7 +40,8 @@ Monitor-Your-Network/
 ├── engine/        # Python FastAPI + Scapy packet engine (native Windows, admin)
 ├── dashboard/     # Next.js + Tailwind dashboard (localhost:3000)
 ├── docs/          # PLAN, ARCHITECTURE, TESTING, persisted design system
-├── scripts/       # setup.ps1 · verify.ps1 · dev.ps1
+├── scripts/       # setup · verify · launch · Install-Shortcut · dev
+├── Start-NetWatch.bat   # double-click: launch engine + dashboard as admin
 ├── infra/         # Optional docker-compose for later (Postgres/Redis)
 ├── AGENTS.md      # agent/contributor setup + conventions
 └── CLAUDE.md      # pointer to AGENTS.md for Claude Code
@@ -55,10 +58,18 @@ Monitor-Your-Network/
 ### Fastest path (scripts)
 
 ```powershell
-.\scripts\setup.ps1      # engine venv + deps, dashboard npm deps, .env files
-.\scripts\verify.ps1     # ruff + pytest + eslint + build (all gates)
-.\scripts\dev.ps1        # launch engine (:8000) + dashboard (:3000)
+.\scripts\setup.ps1              # engine venv + deps, dashboard npm deps, .env files
+.\scripts\verify.ps1             # ruff + pytest + eslint + build (all gates)
+.\scripts\Install-Shortcut.ps1   # one-time: puts a "NetWatch" shortcut on your Desktop
 ```
+
+### One-click launch
+
+After setup, just **double-click `Start-NetWatch.bat`** (or the **NetWatch
+desktop shortcut** created above). It prompts for Administrator, starts the
+engine (:8000) and dashboard (:3000) in their own windows, and opens your
+browser. Close the two windows to stop. (`.\scripts\dev.ps1` does the same
+without elevation, for UI-only work.)
 
 ### Manual — Engine (`engine/`)
 
