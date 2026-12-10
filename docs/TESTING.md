@@ -180,6 +180,7 @@ Interactive API explorer: `http://127.0.0.1:8000/docs`.
 | Control returns 409 on a device | You targeted the `self` device or the gateway — both are protected. |
 | Dashboard stuck on demo banner | Engine not running, or `NEXT_PUBLIC_ENGINE_URL` in `dashboard/.env.local` doesn't match the engine host/port. |
 | A device didn't recover after a test | Toggle its Wi-Fi off/on to clear its ARP cache; the engine also restores on exit. |
+| Port 8000 or 3000 already in use | The launcher (`Start-NetWatch.bat` / `dev.ps1`) detects this and picks the next free port automatically, wiring the dashboard's API URL and the engine's CORS origin to match — the window titles print the chosen URLs. If you start `uvicorn` manually and the port is taken, pass `--port <n>`. |
 
 ---
 

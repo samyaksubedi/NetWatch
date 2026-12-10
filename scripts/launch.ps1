@@ -35,28 +35,53 @@ if (-not (Test-Path (Join-Path $dashboard "node_modules"))) {
     Read-Host "Press Enter to exit"; exit 1
 }
 
+# --- pick free ports (skip past anything already listening) ------------------
+function Test-PortFree([int]$port) {
+    try {
+        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
+        $l.Start(); $l.Stop(); return $true
+    } catch { return $false }
+}
+function Get-FreePort([int]$start) {
+    for ($p = $start; $p -lt ($start + 50); $p++) { if (Test-PortFree $p) { return $p } }
+    throw "No free port found in $start..$($start + 49)."
+}
+
+$enginePort = Get-FreePort 8000
+$dashPort   = Get-FreePort 3000
+if ($enginePort -ne 8000) { Write-Host "Port 8000 is in use - engine will use $enginePort" -ForegroundColor Yellow }
+if ($dashPort   -ne 3000) { Write-Host "Port 3000 is in use - dashboard will use $dashPort" -ForegroundColor Yellow }
+$engineUrl = "http://127.0.0.1:$enginePort"
+$dashUrl   = "http://localhost:$dashPort"
+
 # --- start engine (elevated) -------------------------------------------------
-Write-Host "Starting NetWatch engine (http://127.0.0.1:8000) ..." -ForegroundColor Green
+# Pass the dashboard origin so the engine's CORS matches the chosen port.
+Write-Host "Starting NetWatch engine ($engineUrl) ..." -ForegroundColor Green
 Start-Process powershell -ArgumentList @(
     "-NoExit", "-NoProfile", "-Command",
-    "cd '$engine'; .\.venv\Scripts\Activate.ps1; uvicorn app.main:app --host 127.0.0.1 --port 8000"
+    "cd '$engine'; .\.venv\Scripts\Activate.ps1; `$env:NETWATCH_DASHBOARD_ORIGIN='$dashUrl'; uvicorn app.main:app --host 127.0.0.1 --port $enginePort"
 )
 
 # --- start dashboard ---------------------------------------------------------
-Write-Host "Starting NetWatch dashboard (http://localhost:3000) ..." -ForegroundColor Green
+# Point the dashboard at the chosen engine port and bind it to the chosen port.
+Write-Host "Starting NetWatch dashboard ($dashUrl) ..." -ForegroundColor Green
 Start-Process powershell -ArgumentList @(
     "-NoExit", "-NoProfile", "-Command",
-    "cd '$dashboard'; npm run dev"
+    "cd '$dashboard'; `$env:PORT='$dashPort'; `$env:NEXT_PUBLIC_ENGINE_URL='$engineUrl'; `$env:NEXT_PUBLIC_ENGINE_WS='ws://127.0.0.1:$enginePort/ws'; npm run dev"
 )
 
-# --- open browser once the dashboard is likely up ----------------------------
-Write-Host "Opening the dashboard in your browser ..." -ForegroundColor Green
-$deadline = (Get-Date).AddSeconds(30)
+# --- open browser once the dashboard is actually serving ---------------------
+Write-Host "Waiting for the dashboard, then opening your browser ..." -ForegroundColor Green
+$deadline = (Get-Date).AddSeconds(40)
 while ((Get-Date) -lt $deadline) {
     try {
-        Invoke-WebRequest "http://localhost:3000" -UseBasicParsing -TimeoutSec 2 | Out-Null
+        Invoke-WebRequest $dashUrl -UseBasicParsing -TimeoutSec 2 | Out-Null
         break
     } catch { Start-Sleep -Milliseconds 800 }
 }
-Start-Process "http://localhost:3000"
-Write-Host "NetWatch is running. Close the two windows to stop it." -ForegroundColor Cyan
+Start-Process $dashUrl
+Write-Host ""
+Write-Host "NetWatch is running:" -ForegroundColor Cyan
+Write-Host "  dashboard : $dashUrl"
+Write-Host "  engine    : $engineUrl  (docs at $engineUrl/docs)"
+Write-Host "Close the two windows to stop it."

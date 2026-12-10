@@ -100,6 +100,10 @@ The dashboard polls `/system/health` and shows a clear banner when the engine
 is unreachable (demo mode, auto-reconnecting) or running without capture
 privileges (relaunch as admin) — it recovers on its own once the engine is up.
 
+The launchers pick free ports: if 8000/3000 are taken they move to the next
+free port and wire the dashboard's `NEXT_PUBLIC_ENGINE_URL` and the engine's
+`NETWATCH_DASHBOARD_ORIGIN` (CORS) to match, so a port clash never breaks them.
+
 Manual:
 
 ```bash
