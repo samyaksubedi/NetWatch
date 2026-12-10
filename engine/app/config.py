@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # --- Network / capture ---
     interface: str = ""          # blank => auto-detect default-route NIC
     subnet: str = ""             # blank => derive from interface
+    gateway: str = ""            # blank => auto-detect (prefers in-subnet)
     scan_interval: int = 15      # seconds between background ARP rescans
     offline_after: int = 45      # mark a device offline if unseen this long (s)
 

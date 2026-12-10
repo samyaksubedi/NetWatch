@@ -5,10 +5,9 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 
 function Test-PortFree([int]$port) {
-    try {
-        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
-        $l.Start(); $l.Stop(); return $true
-    } catch { return $false }
+    # Busy if anything is listening on any local address (IPv4/IPv6/dual-stack).
+    $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    return (-not $busy)
 }
 function Get-FreePort([int]$start) {
     for ($p = $start; $p -lt ($start + 50); $p++) { if (Test-PortFree $p) { return $p } }

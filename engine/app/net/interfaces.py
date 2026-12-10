@@ -50,13 +50,46 @@ def resolve_interface() -> InterfaceInfo:
     if not ip or ip == "0.0.0.0":
         raise CaptureUnavailable(f"No IPv4 address found on interface {iface!r}.")
 
-    try:
-        gateway_ip = conf.route.route("0.0.0.0")[2]
-    except Exception:  # pragma: no cover
-        gateway_ip = ""
-
     subnet = settings.subnet or str(
         ipaddress.ip_network(f"{ip}/24", strict=False)
     )
+    gateway_ip = settings.gateway or _detect_gateway(conf, ip, subnet)
+
     log.info("Resolved interface=%s ip=%s subnet=%s gw=%s", iface, ip, subnet, gateway_ip)
     return InterfaceInfo(name=str(iface), ip=ip, subnet=subnet, gateway_ip=gateway_ip)
+
+
+def _detect_gateway(conf, ip: str, subnet: str) -> str:
+    """Find the default gateway, preferring one inside our own subnet.
+
+    Scapy's route table can carry stray default routes (e.g. a VPN/virtual
+    adapter advertising 192.0.2.1), so we gather every candidate gateway and
+    pick the one that actually sits in our subnet before falling back.
+    """
+    net = ipaddress.ip_network(subnet, strict=False)
+    candidates: list[str] = []
+
+    # Gateways from the route to a public IP (what we'd actually use).
+    for probe in ("8.8.8.8", "1.1.1.1"):
+        try:
+            gw = conf.route.route(probe)[2]
+            if gw and gw != "0.0.0.0":
+                candidates.append(gw)
+        except Exception:
+            pass
+    # Every gateway in the route table (route tuple: net, mask, gw, iface, ...).
+    try:
+        for route in conf.route.routes:
+            gw = route[2]
+            if gw and gw != "0.0.0.0":
+                candidates.append(gw)
+    except Exception:
+        pass
+
+    for gw in candidates:
+        try:
+            if ipaddress.ip_address(gw) in net:
+                return gw
+        except ValueError:
+            continue
+    return candidates[0] if candidates else ""

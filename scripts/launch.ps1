@@ -39,10 +39,11 @@ function Stop-Tree($procId) {
     if ($procId) { & taskkill /PID $procId /T /F 2>$null | Out-Null }
 }
 function Test-PortFree([int]$port) {
-    try {
-        $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
-        $l.Start(); $l.Stop(); return $true
-    } catch { return $false }
+    # Treat the port as busy if ANYTHING is listening on it, on any local
+    # address (IPv4, IPv6 '::', 0.0.0.0) - a loopback-only bind test misses an
+    # existing IPv6/dual-stack listener (e.g. another dev server).
+    $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    return (-not $busy)
 }
 function Get-FreePort([int]$start) {
     for ($p = $start; $p -lt ($start + 50); $p++) { if (Test-PortFree $p) { return $p } }
