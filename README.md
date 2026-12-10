@@ -37,9 +37,11 @@ See [`docs/PLAN.md`](docs/PLAN.md) for the full feature roadmap and
 Monitor-Your-Network/
 ├── engine/        # Python FastAPI + Scapy packet engine (native Windows, admin)
 ├── dashboard/     # Next.js + Tailwind dashboard (localhost:3000)
-├── docs/          # Plan, architecture, persisted design system
-├── scripts/       # Dev helpers
-└── infra/         # Optional docker-compose for later (Postgres/Redis)
+├── docs/          # PLAN, ARCHITECTURE, TESTING, persisted design system
+├── scripts/       # setup.ps1 · verify.ps1 · dev.ps1
+├── infra/         # Optional docker-compose for later (Postgres/Redis)
+├── AGENTS.md      # agent/contributor setup + conventions
+└── CLAUDE.md      # pointer to AGENTS.md for Claude Code
 ```
 
 ## Quick start
@@ -50,7 +52,15 @@ Monitor-Your-Network/
 - **[WinDivert](https://reqrypt.org/windivert.html)** (bundled with the `pydivert` pip dep) — for throttle & per-domain blocking. Cutoff works without it.
 - Run the engine terminal **as Administrator** for live capture/control
 
-### 1 — Engine (`engine/`)
+### Fastest path (scripts)
+
+```powershell
+.\scripts\setup.ps1      # engine venv + deps, dashboard npm deps, .env files
+.\scripts\verify.ps1     # ruff + pytest + eslint + build (all gates)
+.\scripts\dev.ps1        # launch engine (:8000) + dashboard (:3000)
+```
+
+### Manual — Engine (`engine/`)
 
 ```bash
 cd engine
@@ -64,7 +74,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 API docs live at `http://127.0.0.1:8000/docs`. Without Npcap/admin the engine
 still boots — capture is reported as unavailable and control stays disabled.
 
-### 2 — Dashboard (`dashboard/`)
+### Manual — Dashboard (`dashboard/`)
 
 ```bash
 cd dashboard
@@ -75,6 +85,18 @@ npm run dev                       # http://localhost:3000
 If the engine isn't running, the dashboard shows **demo data** so you can
 explore the UI immediately.
 
+## Try it yourself (hands-on)
+
+Walk through discovery → activity feed → cutoff → throttle → block on your own
+network, stage by stage (early stages need no admin):
+**→ [`docs/TESTING.md`](docs/TESTING.md).**
+
+## For agents / contributors
+
+Setting this up with a coding agent (or onboarding yourself)? Read
+**[`AGENTS.md`](AGENTS.md)** — it has idempotent setup, the quality gates that
+define "done", the project map, and the conventions to follow.
+
 ## Safety switches
 
 | Setting | Default | Meaning |
@@ -83,14 +105,22 @@ explore the UI immediately.
 | `NETWATCH_INTERFACE` | auto | Which NIC to bind (blank = default route). |
 | `NETWATCH_SUBNET` | auto | CIDR to sweep (blank = derive from interface). |
 
+Full list of settings: [`engine/.env.example`](engine/.env.example).
+
 ## Development
 
-```bash
-# engine tests (run without Npcap/admin)
-cd engine && .venv\Scripts\activate && pytest
+```powershell
+.\scripts\verify.ps1     # run every quality gate at once
+```
 
-# dashboard build / lint
-cd dashboard && npm run build
+Or individually:
+
+```bash
+# engine — lint + tests (run without Npcap/admin)
+cd engine && .venv\Scripts\activate && ruff check app tests && pytest
+
+# dashboard — lint + build
+cd dashboard && npm run lint && npm run build
 ```
 
 ## License
