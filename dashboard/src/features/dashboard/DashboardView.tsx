@@ -7,7 +7,7 @@ import { DeviceCard } from "@/components/device/DeviceCard";
 import { DeviceDetail } from "@/components/device/DeviceDetail";
 import { GlassCard } from "@/components/ui/primitives";
 import { useLiveEvents } from "@/hooks/useLiveEvents";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { MOCK_DEVICES, mockActivity, mockThroughput } from "@/lib/mock";
 import { sortDevices } from "@/lib/device-ui";
 import type { ActivityRecord, Device, LiveEvent, SystemHealth } from "@/types";
@@ -19,7 +19,13 @@ export function DashboardView() {
   const [selected, setSelected] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [liveActivity, setLiveActivity] = useState<ActivityRecord[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
   const trends = useRef<Map<string, number[]>>(new Map());
+
+  const flash = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((t) => (t === msg ? null : t)), 4000);
+  }, []);
 
   // --- initial load (falls back to demo data if engine is unreachable) ---
   const load = useCallback(async () => {
@@ -69,14 +75,27 @@ export function DashboardView() {
     }
   }, [demo, load]);
 
-  // optimistic action runner
+  // optimistic action runner — surfaces engine errors (control disabled, no WinDivert…)
   const runAction = useCallback(
     (fn: () => Promise<unknown>) => {
+      if (demo) {
+        flash("Demo mode — start the engine to apply real actions.");
+        return;
+      }
       fn()
         .then(() => load())
-        .catch(() => {});
+        .catch((e) => flash(e instanceof ApiError ? e.message : "Action failed."));
     },
-    [load],
+    [demo, flash, load],
+  );
+
+  // rename a device (persists live; local-only in demo)
+  const relabel = useCallback(
+    (id: string, hostname: string) => {
+      setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, hostname } : d)));
+      if (!demo) api.setLabel(id, hostname).catch(() => flash("Couldn't save name."));
+    },
+    [demo, flash],
   );
 
   const sorted = useMemo(() => sortDevices(devices), [devices]);
@@ -142,6 +161,7 @@ export function DashboardView() {
                 liveActivity={liveActivity}
                 onClose={() => setSelected(null)}
                 onAction={runAction}
+                onRelabel={relabel}
               />
             ) : (
               <GlassCard className="grid h-full min-h-56 place-items-center p-8 text-center">
@@ -154,6 +174,15 @@ export function DashboardView() {
           </aside>
         </div>
       </main>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-surface-2/95 px-4 py-2.5 text-sm shadow-lg ring-1 ring-border-strong backdrop-blur-xl"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

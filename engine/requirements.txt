@@ -5,6 +5,9 @@ pydantic==2.10.4
 pydantic-settings==2.7.1
 scapy==2.6.1
 mac-vendor-lookup==0.1.12
+# Windows-only: enables throttle + per-domain blocking (software packet
+# forwarding via WinDivert). Cutoff works without it. Safe to omit off-Windows.
+pydivert==2.1.0 ; sys_platform == "win32"
 SQLAlchemy==2.0.36
 greenlet==3.1.1
 aiosqlite==0.20.0

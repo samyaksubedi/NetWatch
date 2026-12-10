@@ -12,38 +12,46 @@ from app.schemas.control import (
     BlockRequest,
     ThrottleRequest,
 )
+from app.net.forward import ForwarderUnavailable
 from app.services.blocking import blocking
 from app.services.control import ControlDisabled, control
 
 router = APIRouter(prefix="/devices/{device_id}", tags=["control"])
 
 
-def _as_http(exc: ControlDisabled) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+def _guarded(coro):
+    """Translate control-layer exceptions into clean HTTP responses."""
+
+    async def run():
+        try:
+            return await coro
+        except ControlDisabled as exc:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+        except ForwarderUnavailable as exc:
+            raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    return run()
 
 
 @router.post("/cutoff", response_model=ActionResult)
 async def cutoff(device_id: str) -> ActionResult:
-    try:
-        return await control.cutoff(device_id)
-    except ControlDisabled as exc:
-        raise _as_http(exc) from exc
+    return await _guarded(control.cutoff(device_id))
 
 
 @router.post("/throttle", response_model=ActionResult)
 async def throttle(device_id: str, body: ThrottleRequest) -> ActionResult:
-    try:
-        return await control.throttle(device_id, body.percent)
-    except ControlDisabled as exc:
-        raise _as_http(exc) from exc
+    return await _guarded(control.throttle(device_id, body.percent))
 
 
 @router.post("/restore", response_model=ActionResult)
 async def restore(device_id: str) -> ActionResult:
-    try:
-        return await control.restore(device_id)
-    except ControlDisabled as exc:
-        raise _as_http(exc) from exc
+    return await _guarded(control.restore(device_id))
 
 
 @router.get("/blocks", response_model=list[BlockedDomain])
@@ -54,10 +62,7 @@ async def list_blocks(device_id: str, session: SessionDep) -> list[BlockedDomain
 
 @router.post("/block", response_model=ActionResult)
 async def block(device_id: str, body: BlockRequest) -> ActionResult:
-    try:
-        await blocking.block(device_id, body.domain)
-    except ControlDisabled as exc:
-        raise _as_http(exc) from exc
+    await _guarded(blocking.block(device_id, body.domain))
     return ActionResult(device_id=device_id, ok=True, message=f"Blocked {body.domain}.")
 
 

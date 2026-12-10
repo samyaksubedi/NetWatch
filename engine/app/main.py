@@ -21,6 +21,8 @@ from app.api.routes import activity, control, devices, system
 from app.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.db.session import init_db
+from app.net.forward import forwarder
+from app.net.spoofer import spoofer
 from app.services.discovery import discovery
 from app.services.sniffer import sniffer
 
@@ -37,7 +39,11 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        # Order matters: stop capture/control, then heal every poisoned ARP
+        # cache so the LAN is left exactly as we found it.
         sniffer.stop()
+        forwarder.stop()
+        spoofer.stop()
         await discovery.stop()
         log.info("NetWatch engine stopped")
 

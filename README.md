@@ -20,10 +20,13 @@ cut off / throttle / block any of them — from a clean dark dashboard.
 
 ## What it does
 
-- **Discover** — ARP-sweep the subnet; list every device with IP, MAC, vendor and role (self / router / device).
+- **Discover** — ARP-sweep the subnet; list every device with IP, MAC, vendor, hostname (reverse-DNS / NetBIOS) and role (self / router / device).
 - **Watch** — passively log the hostnames each device queries (DNS + TLS SNI), shown *exactly as captured*.
-- **Control** — full cutoff, bandwidth throttle, and per-device domain blocking (YouTube, Instagram, custom…).
+- **Control** — full cutoff (ARP spoof), bandwidth throttle (token-bucket over WinDivert), and per-device domain blocking (YouTube, Instagram, custom…).
 - **Live** — everything streams to the dashboard over WebSocket.
+
+All six Plan steps are implemented end-to-end. Control is **off by default**;
+arm it with `NETWATCH_ENABLE_CONTROL=true` on a network you own.
 
 See [`docs/PLAN.md`](docs/PLAN.md) for the full feature roadmap and
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how it's built.
@@ -43,7 +46,8 @@ Monitor-Your-Network/
 
 ### Prerequisites
 - **Python 3.11+**, **Node 20+**
-- **[Npcap](https://npcap.com/)** installed (for live capture) — *optional for UI work*
+- **[Npcap](https://npcap.com/)** — for live capture (discovery, sniffing, cutoff). *Optional for UI work.*
+- **[WinDivert](https://reqrypt.org/windivert.html)** (bundled with the `pydivert` pip dep) — for throttle & per-domain blocking. Cutoff works without it.
 - Run the engine terminal **as Administrator** for live capture/control
 
 ### 1 — Engine (`engine/`)

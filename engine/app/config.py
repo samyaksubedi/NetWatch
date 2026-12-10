@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     interface: str = ""          # blank => auto-detect default-route NIC
     subnet: str = ""             # blank => derive from interface
     scan_interval: int = 15      # seconds between background ARP rescans
+    offline_after: int = 45      # mark a device offline if unseen this long (s)
+
+    # --- Control tuning ---
+    spoof_interval: float = 2.0  # seconds between ARP poison refreshes
+    # Baseline bandwidth (bytes/sec) a device at 100% may use through the
+    # software forwarder. A throttle of N% scales this. Used by the token
+    # bucket in net/forward.py.
+    throttle_max_bps: int = 5_000_000
 
     # --- Storage ---
     db_path: str = "data/netwatch.db"

@@ -36,6 +36,20 @@ def sweep(subnet: str, timeout: float = 2.0) -> list[ArpEntry]:
     return entries
 
 
+def get_mac(ip: str, timeout: float = 2.0, retries: int = 2) -> str | None:
+    """Resolve a single IP to its MAC via a unicast ARP who-has."""
+    try:
+        from scapy.all import ARP, Ether, srp  # type: ignore
+    except Exception as exc:  # pragma: no cover
+        raise CaptureUnavailable("Scapy not installed; cannot resolve MAC.") from exc
+
+    pkt = Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=ip)
+    answered, _ = srp(pkt, timeout=timeout, retry=retries, verbose=False)
+    for _, rcv in answered:
+        return rcv.hwsrc.lower()
+    return None
+
+
 def spoof(target_ip: str, target_mac: str, spoof_ip: str) -> None:
     """Tell ``target`` that ``spoof_ip`` is at our MAC (one poison packet).
 

@@ -11,11 +11,10 @@ from __future__ import annotations
 import asyncio
 import socket
 
-from app.config import settings
 from app.core.logging import get_logger
 from app.db.repositories import BlockRepository
 from app.db.session import SessionLocal
-from app.services.control import ControlDisabled, control
+from app.services.control import control
 
 log = get_logger(__name__)
 
@@ -30,8 +29,10 @@ class BlockingService:
             return set()
 
     async def block(self, device_id: str, domain: str) -> None:
-        if not settings.enable_control:
-            raise ControlDisabled("Control disabled; cannot block domains.")
+        # Enforces the safety gate and ensures the forwarder is running (needed
+        # to actually drop the resolved IPs); raises if control is disabled or
+        # WinDivert is unavailable.
+        await control.ensure_forwarder(device_id)
         async with SessionLocal() as session:
             await BlockRepository(session).add(device_id, domain)
         ips = await self.resolve(domain)

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException
 
 from app.api.deps import SessionDep
+from app.config import settings
 from app.db.repositories import DeviceRepository
 from app.schemas.device import (
     ControlState,
@@ -18,6 +21,10 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 
 
 def _to_schema(row) -> Device:
+    last_seen = row.last_seen
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=timezone.utc)
+    age = (datetime.now(timezone.utc) - last_seen).total_seconds()
     return Device(
         id=row.id,
         ip=row.ip,
@@ -27,6 +34,7 @@ def _to_schema(row) -> Device:
         role=DeviceRole(row.role),
         state=ControlState(row.state),
         throttle_pct=row.throttle_pct,
+        is_online=age <= settings.offline_after,
         first_seen=row.first_seen,
         last_seen=row.last_seen,
     )

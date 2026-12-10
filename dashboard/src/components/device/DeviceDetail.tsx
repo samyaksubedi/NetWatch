@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Plus, Power, X, Gauge } from "lucide-react";
+import { Ban, Check, Pencil, Plus, Power, X, Gauge } from "lucide-react";
 import { Badge, GlassCard, StatusDot } from "@/components/ui/primitives";
 import { DeviceIcon } from "@/components/device/DeviceIcon";
 import { ActivityFeed } from "@/components/device/ActivityFeed";
@@ -20,6 +20,7 @@ export function DeviceDetail({
   liveActivity,
   onClose,
   onAction,
+  onRelabel,
 }: {
   device: Device;
   demo: boolean;
@@ -27,10 +28,13 @@ export function DeviceDetail({
   liveActivity: ActivityRecord[];
   onClose: () => void;
   onAction: (fn: () => Promise<unknown>, optimistic?: () => void) => void;
+  onRelabel: (id: string, hostname: string) => void;
 }) {
   const [activity, setActivity] = useState<ActivityRecord[]>([]);
   const [blocks, setBlocks] = useState<BlockedDomain[]>([]);
   const [domain, setDomain] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
   const controllable = device.role === "device";
 
   useEffect(() => {
@@ -71,7 +75,41 @@ export function DeviceDetail({
             <DeviceIcon device={device} className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-medium">{deviceLabel(device)}</p>
+            {editing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (name.trim()) onRelabel(device.id, name.trim());
+                  setEditing(false);
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="min-w-0 flex-1 rounded-md bg-muted/50 px-2 py-0.5 text-sm ring-1 ring-border outline-none focus:ring-[var(--color-ring)]"
+                />
+                <button type="submit" aria-label="Save name" className="text-accent">
+                  <Check className="h-4 w-4" />
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <p className="truncate font-medium">{deviceLabel(device)}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setName(device.hostname ?? "");
+                    setEditing(true);
+                  }}
+                  aria-label="Rename device"
+                  className="text-muted-fg transition hover:text-foreground"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <p className="truncate font-mono text-xs text-muted-fg">
               {device.ip} · {device.mac}
             </p>

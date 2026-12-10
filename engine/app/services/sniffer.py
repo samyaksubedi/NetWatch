@@ -32,7 +32,6 @@ class SnifferService:
         self._stop = threading.Event()
         self._recent: dict[tuple[str, str], float] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._ip_to_mac: dict[str, str] = {}
 
     def start(self) -> None:
         if not discovery.available or discovery.interface is None:
@@ -61,7 +60,7 @@ class SnifferService:
             return
         self._recent[key] = now
         # Map IP -> device id via MAC (best-effort; falls back to ip-derived id).
-        device_id = device_id_for(self._ip_to_mac.get(src_ip, src_ip))
+        device_id = device_id_for(discovery.mac_by_ip.get(src_ip, src_ip))
         if self._loop:
             asyncio.run_coroutine_threadsafe(
                 self._persist_and_emit(device_id, hostname, source), self._loop
