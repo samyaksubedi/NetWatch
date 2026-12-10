@@ -114,8 +114,10 @@ class DiscoveryService:
                     vendor=await asyncio.to_thread(oui.vendor_for, e.mac),
                     role=self._role_for(e.ip).value,
                 )
-                # Resolve a human hostname only the first time we see a device.
-                if is_new:
+                # Resolve a human hostname on first sight, and retry on later
+                # scans if the previous attempt came back empty (many devices
+                # only answer mDNS / NetBIOS sporadically).
+                if is_new or not (await self._has_hostname(repo, device_id_for(e.mac))):
                     name = await asyncio.to_thread(hostname.resolve, e.ip)
                     if name:
                         fields["hostname"] = name
@@ -129,6 +131,12 @@ class DiscoveryService:
                 )
         await bus.publish(Event(EventType.SCAN_COMPLETE, {"count": len(entries)}))
         return len(entries)
+
+    @staticmethod
+    async def _has_hostname(repo: DeviceRepository, dev_id: str) -> bool:
+        """Check if a device already has a resolved hostname."""
+        row = await repo.get(dev_id)
+        return bool(row and row.hostname)
 
     def _role_for(self, ip: str) -> DeviceRole:
         if self._iface and ip == self._iface.ip:
