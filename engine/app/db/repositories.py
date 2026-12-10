@@ -6,6 +6,8 @@ evolve (indexes, Postgres, retention policies) without rippling into logic.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +33,9 @@ class DeviceRepository:
         else:
             for key, value in fields.items():
                 setattr(existing, key, value)
+        # Every sighting refreshes last_seen so a device stays "online" while it
+        # keeps answering sweeps (the insert default only fires once).
+        existing.last_seen = datetime.now(UTC)
         await self.session.commit()
         await self.session.refresh(existing)
         return existing

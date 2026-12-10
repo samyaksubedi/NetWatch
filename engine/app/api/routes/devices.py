@@ -20,10 +20,15 @@ from app.services.discovery import discovery
 router = APIRouter(prefix="/devices", tags=["devices"])
 
 
+def _as_utc(dt):
+    """Treat naive timestamps (SQLite drops tzinfo) as UTC so clients that
+    parse ISO strings localize them correctly instead of guessing local time."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
 def _to_schema(row) -> Device:
-    last_seen = row.last_seen
-    if last_seen.tzinfo is None:
-        last_seen = last_seen.replace(tzinfo=UTC)
+    last_seen = _as_utc(row.last_seen)
+    first_seen = _as_utc(row.first_seen)
     age = (datetime.now(UTC) - last_seen).total_seconds()
     return Device(
         id=row.id,
@@ -35,8 +40,8 @@ def _to_schema(row) -> Device:
         state=ControlState(row.state),
         throttle_pct=row.throttle_pct,
         is_online=age <= settings.offline_after,
-        first_seen=row.first_seen,
-        last_seen=row.last_seen,
+        first_seen=first_seen,
+        last_seen=last_seen,
     )
 
 
