@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   NetWatch design system — glassmorphism / dark operations dashboard.
+   Palette generated via ui-ux-pro-max (slate base + status colours).
+   Tailwind v4: tokens are declared in @theme and consumed as utilities
+   (bg-background, text-muted-fg, border-border, etc.).
+   ========================================================================== */
+
+@theme {
+  /* Surfaces */
+  --color-background: #0f172a;
+  --color-surface: #1b2336;
+  --color-surface-2: #212a40;
+  --color-muted: #272f42;
+
+  /* Text */
+  --color-foreground: #f8fafc;
+  --color-muted-fg: #94a3b8;
+
+  /* Brand / interactive */
+  --color-primary: #1e293b;
+  --color-accent: #22c55e;         /* status green — "all clear" / CTA */
+  --color-accent-fg: #0f172a;
+  --color-ring: #38bdf8;
+
+  /* Lines */
+  --color-border: #334155;
+  --color-border-strong: #475569;
+
+  /* Status */
+  --color-status-normal: #22c55e;  /* green  */
+  --color-status-throttled: #f59e0b; /* amber */
+  --color-status-cut: #ef4444;     /* red    */
+  --color-status-self: #38bdf8;    /* sky    */
+  --color-status-gateway: #a78bfa; /* violet */
+
+  --radius: 0.875rem;
+
+  --font-sans: var(--font-fira-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, "SF Mono", monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    /* layered radial glows for depth behind the glass panels */
+    background-image:
+      radial-gradient(900px 500px at 12% -8%, rgba(56, 189, 248, 0.10), transparent 60%),
+      radial-gradient(800px 520px at 100% 0%, rgba(34, 197, 94, 0.08), transparent 55%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  /* Visible keyboard focus everywhere (accessibility rule #1). */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  /* Frosted-glass panel — the signature surface of the dashboard. */
+  .glass {
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid color-mix(in srgb, #ffffff 8%, transparent);
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+      0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  }
+  .glass-hover {
+    transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+  }
+  .glass-hover:hover {
+    border-color: color-mix(in srgb, var(--color-ring) 40%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+/* Thin, unobtrusive scrollbars for dense data panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+/* Live "breathing" dot for active telemetry. */
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.pulse-dot { animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot { animation: none; }
+  .glass-hover:hover { transform: none; }
+  * { scroll-behavior: auto !important; }
+}

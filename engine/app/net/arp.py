@@ -1,0 +1,55 @@
+"""ARP operations: subnet sweep (discovery) and spoofing (control).
+
+Discovery is read-only and safe. Spoofing is a *control* action and is only ever
+invoked through the control service, which enforces ``settings.enable_control``.
+All Scapy calls are isolated here and run in a worker thread by callers (Scapy
+is blocking); this module stays synchronous and framework-agnostic.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.core.logging import get_logger
+from app.net.interfaces import CaptureUnavailable
+
+log = get_logger(__name__)
+
+
+@dataclass(slots=True)
+class ArpEntry:
+    ip: str
+    mac: str
+
+
+def sweep(subnet: str, timeout: float = 2.0) -> list[ArpEntry]:
+    """Broadcast an ARP who-has across ``subnet`` and return live IP/MAC pairs."""
+    try:
+        from scapy.all import ARP, Ether, srp  # type: ignore
+    except Exception as exc:  # pragma: no cover
+        raise CaptureUnavailable("Scapy not installed; cannot ARP-sweep.") from exc
+
+    request = Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=subnet)
+    answered, _ = srp(request, timeout=timeout, verbose=False)
+    entries = [ArpEntry(ip=rcv.psrc, mac=rcv.hwsrc.lower()) for _, rcv in answered]
+    log.debug("ARP sweep %s found %d hosts", subnet, len(entries))
+    return entries
+
+
+def spoof(target_ip: str, target_mac: str, spoof_ip: str) -> None:
+    """Tell ``target`` that ``spoof_ip`` is at our MAC (one poison packet).
+
+    Called repeatedly by the control service while a device is cut/throttled.
+    """
+    from scapy.all import ARP, send  # type: ignore
+
+    pkt = ARP(op=2, pdst=target_ip, hwdst=target_mac, psrc=spoof_ip)
+    send(pkt, verbose=False)
+
+
+def restore(target_ip: str, target_mac: str, source_ip: str, source_mac: str) -> None:
+    """Heal the ARP cache by sending the correct mapping several times."""
+    from scapy.all import ARP, send  # type: ignore
+
+    pkt = ARP(op=2, pdst=target_ip, hwdst=target_mac, psrc=source_ip, hwsrc=source_mac)
+    send(pkt, count=5, verbose=False)
