@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { MonitorSmartphone, Ban, Gauge, WifiOff } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { DeviceCard } from "@/components/device/DeviceCard";
@@ -8,7 +8,7 @@ import { DeviceDetail } from "@/components/device/DeviceDetail";
 import { GlassCard } from "@/components/ui/primitives";
 import { useLiveEvents } from "@/hooks/useLiveEvents";
 import { api, ApiError } from "@/lib/api";
-import { MOCK_DEVICES, mockActivity, mockThroughput } from "@/lib/mock";
+import { MOCK_DEVICES } from "@/lib/mock";
 import { sortDevices } from "@/lib/device-ui";
 import type { ActivityRecord, Device, LiveEvent, SystemHealth } from "@/types";
 
@@ -20,7 +20,6 @@ export function DashboardView() {
   const [rescanning, setRescanning] = useState(false);
   const [liveActivity, setLiveActivity] = useState<ActivityRecord[]>([]);
   const [toast, setToast] = useState<string | null>(null);
-  const trends = useRef<Map<string, number[]>>(new Map());
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -41,14 +40,27 @@ export function DashboardView() {
     }
   }, []);
 
+  // Initial fetch on mount. setState runs only after the awaited calls settle,
+  // never synchronously in the effect body.
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  // stable per-device sparkline series
-  const trendFor = useCallback((id: string, seed: number) => {
-    if (!trends.current.has(id)) trends.current.set(id, mockThroughput(seed));
-    return trends.current.get(id)!;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [h, d] = await Promise.all([api.health(), api.devices()]);
+        if (cancelled) return;
+        setHealth(h);
+        setDevices(d);
+        setDemo(false);
+      } catch {
+        if (cancelled) return;
+        setHealth(null);
+        setDevices(MOCK_DEVICES);
+        setDemo(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // --- live updates ---
@@ -145,7 +157,7 @@ export function DashboardView() {
               <DeviceCard
                 key={d.id}
                 device={d}
-                trend={trendFor(d.id, i + 1)}
+                seed={i + 1}
                 active={d.id === selected}
                 onSelect={setSelected}
               />

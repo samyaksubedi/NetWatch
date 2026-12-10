@@ -21,7 +21,7 @@ from app.core.events import Event, EventType, bus
 from app.core.logging import get_logger
 from app.db.repositories import DeviceRepository
 from app.db.session import SessionLocal
-from app.net.forward import ForwardPolicy, ForwarderUnavailable, forwarder
+from app.net.forward import ForwarderUnavailable, ForwardPolicy, forwarder
 from app.net.spoofer import spoofer
 from app.schemas.control import ActionResult
 from app.schemas.device import ControlState

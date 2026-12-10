@@ -6,14 +6,14 @@ Postgres. A device is keyed by MAC (stable across DHCP lease changes).
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -34,7 +34,7 @@ class DeviceModel(Base):
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
-    blocks: Mapped[list["BlockedDomainModel"]] = relationship(
+    blocks: Mapped[list[BlockedDomainModel]] = relationship(
         back_populates="device", cascade="all, delete-orphan"
     )
 

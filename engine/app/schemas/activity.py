@@ -8,12 +8,12 @@ classification, no guessing which app produced it.
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel
 
 
-class ActivitySource(str, Enum):
+class ActivitySource(StrEnum):
     DNS = "dns"    # observed as a DNS query name
     SNI = "sni"    # observed in a TLS ClientHello SNI field
 

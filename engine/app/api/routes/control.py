@@ -6,13 +6,13 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import SessionDep
 from app.db.repositories import BlockRepository
+from app.net.forward import ForwarderUnavailable
 from app.schemas.control import (
     ActionResult,
     BlockedDomain,
     BlockRequest,
     ThrottleRequest,
 )
-from app.net.forward import ForwarderUnavailable
 from app.services.blocking import blocking
 from app.services.control import ControlDisabled, control
 

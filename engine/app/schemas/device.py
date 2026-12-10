@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
 
-class DeviceRole(str, Enum):
+class DeviceRole(StrEnum):
     SELF = "self"          # this machine (the engine host)
     GATEWAY = "gateway"    # the router / default gateway
     DEVICE = "device"      # everything else on the LAN
 
 
-class ControlState(str, Enum):
+class ControlState(StrEnum):
     NORMAL = "normal"
     THROTTLED = "throttled"
     CUT = "cut"

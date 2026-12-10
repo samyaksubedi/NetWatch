@@ -5,24 +5,39 @@ import {
   Tv,
   Cpu,
   Speaker,
-  type LucideIcon,
 } from "lucide-react";
 import type { Device } from "@/types";
 
-/** Pick an icon from role + vendor hints. Never guesses beyond coarse class. */
-function pickIcon(d: Device): LucideIcon {
-  if (d.role === "self") return Laptop;
-  if (d.role === "gateway") return Router;
+type IconKey = "laptop" | "router" | "tv" | "cpu" | "speaker" | "phone";
+
+/** Pick an icon key from role + vendor hints. Never guesses beyond coarse class. */
+function pickKey(d: Device): IconKey {
+  if (d.role === "self") return "laptop";
+  if (d.role === "gateway") return "router";
   const v = (d.vendor ?? "").toLowerCase();
   const h = (d.hostname ?? "").toLowerCase();
-  if (/tv|roku|chromecast|bravia/.test(v + h)) return Tv;
-  if (/raspberry|pi\b|cpu/.test(v + h)) return Cpu;
-  if (/sonos|speaker|echo|google home/.test(v + h)) return Speaker;
-  if (/apple|samsung|xiaomi|phone|pixel|oneplus|huawei/.test(v + h)) return Smartphone;
-  return Cpu;
+  const hay = v + h;
+  if (/tv|roku|chromecast|bravia/.test(hay)) return "tv";
+  if (/raspberry|pi\b|cpu/.test(hay)) return "cpu";
+  if (/sonos|speaker|echo|google home/.test(hay)) return "speaker";
+  if (/apple|samsung|xiaomi|phone|pixel|oneplus|huawei/.test(hay)) return "phone";
+  return "cpu";
 }
 
 export function DeviceIcon({ device, className }: { device: Device; className?: string }) {
-  const Icon = pickIcon(device);
-  return <Icon className={className} strokeWidth={1.75} aria-hidden />;
+  const props = { className, strokeWidth: 1.75, "aria-hidden": true } as const;
+  switch (pickKey(device)) {
+    case "laptop":
+      return <Laptop {...props} />;
+    case "router":
+      return <Router {...props} />;
+    case "tv":
+      return <Tv {...props} />;
+    case "speaker":
+      return <Speaker {...props} />;
+    case "phone":
+      return <Smartphone {...props} />;
+    default:
+      return <Cpu {...props} />;
+  }
 }

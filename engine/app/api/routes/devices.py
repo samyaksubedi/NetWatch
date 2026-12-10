@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException
 
@@ -23,8 +23,8 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 def _to_schema(row) -> Device:
     last_seen = row.last_seen
     if last_seen.tzinfo is None:
-        last_seen = last_seen.replace(tzinfo=timezone.utc)
-    age = (datetime.now(timezone.utc) - last_seen).total_seconds()
+        last_seen = last_seen.replace(tzinfo=UTC)
+    age = (datetime.now(UTC) - last_seen).total_seconds()
     return Device(
         id=row.id,
         ip=row.ip,

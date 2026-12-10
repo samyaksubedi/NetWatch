@@ -1,22 +1,27 @@
 "use client";
 
+import { useMemo } from "react";
 import { Badge, GlassCard, Sparkline, StatusDot } from "@/components/ui/primitives";
 import { DeviceIcon } from "@/components/device/DeviceIcon";
 import { ROLE_LABEL, STATE_LABEL, STATE_TONE } from "@/lib/device-ui";
+import { mockThroughput } from "@/lib/mock";
 import { cn, deviceLabel, relativeTime } from "@/lib/utils";
 import type { Device } from "@/types";
 
 export function DeviceCard({
   device,
-  trend,
+  seed,
   active,
   onSelect,
 }: {
   device: Device;
-  trend: number[];
+  seed: number;
   active: boolean;
   onSelect: (id: string) => void;
 }) {
+  // Cosmetic throughput sparkline, stable per card (no real per-device
+  // byte counters yet — see docs/PLAN.md step 6).
+  const trend = useMemo(() => mockThroughput(seed), [seed]);
   const tone =
     device.role === "self" ? "self" : device.role === "gateway" ? "gateway" : STATE_TONE[device.state];
   const sparkColor =

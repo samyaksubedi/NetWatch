@@ -13,7 +13,11 @@ type Status = "connecting" | "open" | "closed";
 export function useLiveEvents(onEvent: (e: LiveEvent) => void) {
   const [status, setStatus] = useState<Status>("connecting");
   const handler = useRef(onEvent);
-  handler.current = onEvent;
+
+  // Keep the latest callback in the ref without re-opening the socket.
+  useEffect(() => {
+    handler.current = onEvent;
+  }, [onEvent]);
 
   useEffect(() => {
     let ws: WebSocket | null = null;

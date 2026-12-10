@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ban, Check, Pencil, Plus, Power, X, Gauge } from "lucide-react";
 import { Badge, GlassCard, StatusDot } from "@/components/ui/primitives";
 import { DeviceIcon } from "@/components/device/DeviceIcon";
@@ -30,28 +30,29 @@ export function DeviceDetail({
   onAction: (fn: () => Promise<unknown>, optimistic?: () => void) => void;
   onRelabel: (id: string, hostname: string) => void;
 }) {
-  const [activity, setActivity] = useState<ActivityRecord[]>([]);
+  const [fetched, setFetched] = useState<ActivityRecord[]>([]);
   const [blocks, setBlocks] = useState<BlockedDomain[]>([]);
   const [domain, setDomain] = useState("");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const controllable = device.role === "device";
 
+  // Live fetch only; demo activity is derived below (no setState in effect).
   useEffect(() => {
+    if (demo) return;
     let cancelled = false;
-    if (demo) {
-      setActivity(mockActivity(device.id));
-      setBlocks([]);
-      return;
-    }
-    api.activity(device.id).then((a) => !cancelled && setActivity(a)).catch(() => {});
+    api.activity(device.id).then((a) => !cancelled && setFetched(a)).catch(() => {});
     api.blocks(device.id).then((b) => !cancelled && setBlocks(b)).catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [device.id, demo]);
 
-  const merged = [...liveActivity.filter((a) => a.device_id === device.id), ...activity].slice(0, 100);
+  const base = useMemo(
+    () => (demo ? mockActivity(device.id) : fetched),
+    [demo, device.id, fetched],
+  );
+  const merged = [...liveActivity.filter((a) => a.device_id === device.id), ...base].slice(0, 100);
   const tone = controllable ? STATE_TONE[device.state] : device.role === "self" ? "self" : "gateway";
 
   const addBlock = (d: string) => {
