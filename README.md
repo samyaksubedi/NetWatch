@@ -40,7 +40,7 @@ Monitor-Your-Network/
 ├── engine/        # Python FastAPI + Scapy packet engine (native Windows, admin)
 ├── dashboard/     # Next.js + Tailwind dashboard (localhost:3000)
 ├── docs/          # PLAN, ARCHITECTURE, TESTING, persisted design system
-├── scripts/       # setup · verify · launch · Stop-NetWatch · Install-Shortcut · dev
+├── scripts/       # install · setup · verify · launch · Stop-NetWatch · Install-Shortcut · dev
 ├── Start-NetWatch.bat   # double-click: launch headless as admin
 ├── Stop-NetWatch.bat    # double-click: stop it
 ├── infra/         # Optional docker-compose for later (Postgres/Redis)
@@ -56,12 +56,25 @@ Monitor-Your-Network/
 - **[WinDivert](https://reqrypt.org/windivert.html)** (bundled with the `pydivert` pip dep) — for throttle & per-domain blocking. Cutoff works without it.
 - Run the engine terminal **as Administrator** for live capture/control
 
-### Fastest path (scripts)
+### Install everything (one command)
+
+Like an app installer — auto-installs what's missing (Python 3.11, Node LTS via
+winget; Npcap from npcap.com), sets the project up, and creates the shortcuts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Launch
+```
+
+It prompts for Administrator (driver install), clicks through the Npcap
+installer, then launches NetWatch. *WinDivert (for throttle/block) needs no
+separate download — it ships inside the `pydivert` pip package.*
+
+### Or step-by-step (devs)
 
 ```powershell
 .\scripts\setup.ps1              # engine venv + deps, dashboard npm deps, .env files
 .\scripts\verify.ps1             # ruff + pytest + eslint + build (all gates)
-.\scripts\Install-Shortcut.ps1   # one-time: puts a "NetWatch" shortcut on your Desktop
+.\scripts\Install-Shortcut.ps1   # Desktop + Start-menu shortcuts
 ```
 
 ### One-click launch (headless)
@@ -73,6 +86,7 @@ browser. It's single-instance and picks free ports automatically if 8000/3000
 are taken.
 
 - **Stop:** double-click **`Stop NetWatch`** (or `Stop-NetWatch.bat`).
+- **Pin it:** press Start, type `NetWatch`, right-click → *Pin to taskbar / Pin to Start*. (Windows doesn't allow apps to pin to the taskbar for you, so this one right-click is manual; the shortcut is already in your Start menu.)
 - **Logs:** `%LOCALAPPDATA%\NetWatch\logs\` (engine.log, dashboard.log).
 - UI-only, with visible windows and no elevation: `.\scripts\dev.ps1`.
 

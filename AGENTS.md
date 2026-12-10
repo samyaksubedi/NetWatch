@@ -41,8 +41,12 @@ Detect what's present before assuming: `python --version`, `node --version`.
 ## 3. Setup (idempotent)
 
 ```powershell
-# From the repo root. Creates engine venv + deps, dashboard node_modules, env files.
-.\scripts\setup.ps1
+# App-installer style: auto-installs Python 3.11 + Node LTS (winget) and Npcap
+# (npcap.com), then runs setup + creates shortcuts. WinDivert ships with pydivert.
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+
+# Or just the project deps (prereqs already present):
+.\scripts\setup.ps1      # engine venv + deps, dashboard node_modules, env files
 ```
 
 Equivalent manual steps if PowerShell is unavailable:
